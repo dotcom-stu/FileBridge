@@ -13,9 +13,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build exe
+        shell: pwsh
         run: |
+          $py = Get-ChildItem -Recurse -Filter filebridge_pc.py | Select-Object -First 1
+          if (-not $py) { Write-Error "Cannot find filebridge_pc.py - please upload the pc folder"; exit 1 }
+          Write-Host "Found: $($py.FullName)"
           python -m pip install --upgrade pip pyinstaller
-          python -m PyInstaller --noconfirm --onefile --windowed --name FileBridge pc/filebridge_pc.py
+          python -m PyInstaller --noconfirm --onefile --windowed --name FileBridge "$($py.FullName)"
       - uses: actions/upload-artifact@v4
         with:
           name: FileBridge-Windows-exe
@@ -34,10 +38,13 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Build apk
-        working-directory: android
-        run: gradle assembleDebug --no-daemon
-      - name: Rename apk
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk FileBridge.apk
+        run: |
+          f=$(find . -path ./.git -prune -o -name settings.gradle.kts -print | head -n1)
+          if [ -z "$f" ]; then echo "::error::Cannot find the android project - please upload the android folder"; exit 1; fi
+          echo "Found: $f"
+          cd "$(dirname "$f")"
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/FileBridge.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: FileBridge-Android-apk
